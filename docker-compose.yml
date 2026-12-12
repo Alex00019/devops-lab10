@@ -1,0 +1,39 @@
+name: devops-lab10
+services:
+  backend:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_PASSWORD: ${DB_PASSWORD:?Copy .env.example to .env}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks: [front, app-network]
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: university
+      POSTGRES_USER: university_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Copy .env.example to .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "university_user", "-d", "university"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks: [app-network]
+volumes:
+  postgres_data:
+networks:
+  front:
+  app-network:
+    internal: true
